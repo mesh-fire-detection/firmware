@@ -13,6 +13,7 @@
 #include <Notecard.h>
 #include <Wire.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -148,6 +149,7 @@ class NotecardGateway : private concurrency::OSThread, private Transport
     bool enabled = false;
     bool ready = false;
     bool checked = false;
+    std::atomic<bool> present{false};
     bool templateFault = false;
     bool queueHealthy;
     uint32_t lastCheck = 0;
@@ -167,7 +169,8 @@ class NotecardGateway : private concurrency::OSThread, private Transport
     bool checkConfiguration()
     {
         Wire.beginTransmission(notecardAddress);
-        if (Wire.endTransmission() != 0)
+        present = Wire.endTransmission() == 0;
+        if (!present)
             return false;
         J *req = card.newRequest("note.get");
         if (!req)
@@ -257,6 +260,9 @@ class NotecardGateway : private concurrency::OSThread, private Transport
     }
 
   public:
+    /** Whether the last check found a Notecard on the bus, configured or not. */
+    bool isPresent() const { return present; }
+
     NotecardGateway() : concurrency::OSThread("notecard"), queueHealthy(queue.recover())
     {
         card.begin(notecardAddress, 32, Wire);
@@ -297,6 +303,11 @@ void initNotecardGateway()
 {
     if (!gateway)
         gateway = new NotecardGateway();
+}
+
+bool notecardPresent()
+{
+    return gateway && gateway->isPresent();
 }
 
 void queueNotecardTelemetry(const meshtastic_MeshPacket &encrypted, const meshtastic_MeshPacket &decoded, uint8_t channelIndex)

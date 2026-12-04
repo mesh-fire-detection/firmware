@@ -23,6 +23,9 @@
 #include "detect/ScanI2C.h"
 #include "error.h"
 #include "notecard/NotecardGateway.h"
+#ifdef MESH_FIRE_DETECTION
+#include "mesh/MeshFireCapabilities.h"
+#endif
 #include "power.h"
 
 #if !MESHTASTIC_EXCLUDE_I2C
@@ -993,6 +996,9 @@ void setup()
 
 #if defined(MESH_FIRE_DETECTION) && defined(ARCH_NRF52) && !MESHTASTIC_EXCLUDE_I2C
     initNotecardGateway();
+#endif
+#ifdef MESH_FIRE_DETECTION
+    new MeshFireCapabilitiesModule();
 #endif
 
 #if !MESHTASTIC_EXCLUDE_MQTT

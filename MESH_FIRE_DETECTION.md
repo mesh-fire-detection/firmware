@@ -49,9 +49,10 @@ a GitHub release with:
 Files carry the `rak4631` board name rather than `mesh-fire-sensor` because the
 web flasher looks them up as `firmware-<board>-<version>.<ext>`. The
 [Mesh Fire Detection flasher](https://github.com/mesh-fire-detection/flasher)
-serves these files; bump `types/mfdFirmware.json` there. In the web
-repository, set `MFD_RELEASE` in `src/core/nearby/firmware.ts` to the new
-release and keep the previous commit in `MFD_BUILDS`.
+serves these files; bump `types/mfdFirmware.json` there. The website's
+Firmware page installs the build the backend publishes: copy the UF2 into the
+backend's `FIRMWARE_DIR` and set `FIRMWARE_BUILD`. In the web repository, keep
+the previous commit in `MFD_BUILDS`.
 
 ## Initial configuration
 
@@ -178,6 +179,11 @@ transport for RAK4631. Its contract matches the authenticated Notehub HTTPS
 adapter in [backend PR #27](https://github.com/mesh-fire-detection/backend/pull/27).
 The existing native MQTT transport remains available for gateways with a normal
 internet connection. Neither path is enabled automatically by this change.
+
+The node tells its own USB or Bluetooth client what it found, so the website's
+setup can pick the node's kind: a request on private port 288 gets two bytes,
+version 1 and flags for a Notecard on I2C, a BME680 and a PMSA003I
+(`src/mesh/MeshFireCapabilities.h`). Requests from other nodes get no answer.
 
 RAK13102 is a carrier for a Blues Notecard. The Notecard connects to Notehub,
 which then routes events to an MQTT broker or HTTPS service. It does not expose
