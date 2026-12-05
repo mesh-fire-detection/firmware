@@ -24,6 +24,10 @@ class DeviceTelemetryModule : private concurrency::OSThread,
         setIntervalFromNow(setStartDelay()); // Wait until NodeInfo is sent
     }
     virtual bool wantUIFrame() { return false; }
+#ifdef MESH_FIRE_DETECTION
+    /** Broadcast device telemetry now, outside the schedule (meshFire status announcement). */
+    bool announceStatus();
+#endif
 
   protected:
     /** Called to handle a particular incoming message
@@ -65,3 +69,7 @@ class DeviceTelemetryModule : private concurrency::OSThread,
     uint32_t uptimeWrapCount;
     uint32_t uptimeLastMs;
 };
+
+#ifdef MESH_FIRE_DETECTION
+extern DeviceTelemetryModule *deviceTelemetryModule;
+#endif

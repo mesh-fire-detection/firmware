@@ -125,6 +125,37 @@ void test_test_node_name_survives_role_changes()
     TEST_ASSERT_EQUAL_MEMORY(&original, &user, sizeof(user));
 }
 
+void test_status_is_announced_three_times_in_the_first_quarter_hour()
+{
+    TEST_ASSERT_EQUAL_UINT32(120, meshFire::statusAnnounceDelaySecs(0));
+    TEST_ASSERT_EQUAL_UINT32(5 * 60 - 120, meshFire::statusAnnounceDelaySecs(1));
+    TEST_ASSERT_EQUAL_UINT32(10 * 60, meshFire::statusAnnounceDelaySecs(2));
+    TEST_ASSERT_EQUAL_UINT32(0, meshFire::statusAnnounceDelaySecs(3));
+}
+
+void test_status_is_announced_only_by_provisioned_nodes()
+{
+    meshtastic_LocalConfig config = meshtastic_LocalConfig_init_zero;
+    config.lora.tx_enabled = true;
+    config.lora.region = meshtastic_Config_LoRaConfig_RegionCode_US;
+    config.device.role = meshtastic_Config_DeviceConfig_Role_CLIENT;
+    TEST_ASSERT_TRUE(meshFire::mayAnnounceStatus(config, false));
+
+    TEST_ASSERT_FALSE(meshFire::mayAnnounceStatus(config, true));
+
+    auto unset = config;
+    unset.lora.region = meshtastic_Config_LoRaConfig_RegionCode_UNSET;
+    TEST_ASSERT_FALSE(meshFire::mayAnnounceStatus(unset, false));
+
+    auto silent = config;
+    silent.lora.tx_enabled = false;
+    TEST_ASSERT_FALSE(meshFire::mayAnnounceStatus(silent, false));
+
+    auto hidden = config;
+    hidden.device.role = meshtastic_Config_DeviceConfig_Role_CLIENT_HIDDEN;
+    TEST_ASSERT_FALSE(meshFire::mayAnnounceStatus(hidden, false));
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -135,5 +166,7 @@ int main()
     RUN_TEST(test_stock_client_gets_generic_name_with_zero_padded_id);
     RUN_TEST(test_custom_long_or_short_name_is_preserved);
     RUN_TEST(test_test_node_name_survives_role_changes);
+    RUN_TEST(test_status_is_announced_three_times_in_the_first_quarter_hour);
+    RUN_TEST(test_status_is_announced_only_by_provisioned_nodes);
     return UNITY_END();
 }

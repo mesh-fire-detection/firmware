@@ -18,6 +18,21 @@
 #define MAGIC_USB_BATTERY_LEVEL 101
 static constexpr uint16_t TX_HISTORY_KEY_DEVICE_TELEMETRY = 0x8001;
 
+#ifdef MESH_FIRE_DETECTION
+DeviceTelemetryModule *deviceTelemetryModule;
+
+bool DeviceTelemetryModule::announceStatus()
+{
+    if (!moduleConfig.telemetry.device_telemetry_enabled || !airTime->isTxAllowedAirUtil())
+        return false;
+    refreshUptime();
+    const bool sent = sendTelemetry();
+    if (sent && transmitHistory)
+        transmitHistory->setLastSentToMesh(TX_HISTORY_KEY_DEVICE_TELEMETRY);
+    return sent;
+}
+#endif
+
 int32_t DeviceTelemetryModule::runOnce()
 {
 

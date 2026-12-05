@@ -59,4 +59,31 @@ inline void installDefaultModuleConfig(meshtastic_LocalModuleConfig &localModule
     mqtt.encryption_enabled = true;
 }
 
+/**
+ * Seconds after boot at which the node announces itself (NodeInfo and device
+ * telemetry), so a node flashed and registered moments ago shows as online
+ * without waiting hours for the regular schedule. Repeated because the first
+ * announcement may come before the backend registration that accepts it.
+ */
+constexpr uint32_t statusAnnounceSecs[] = {120, 5 * 60, 15 * 60};
+constexpr size_t statusAnnounceCount = sizeof(statusAnnounceSecs) / sizeof(statusAnnounceSecs[0]);
+
+/** Delay from the previous announcement (or boot) to announcement `index`; 0 when there are no more. */
+inline uint32_t statusAnnounceDelaySecs(size_t index)
+{
+    if (index >= statusAnnounceCount)
+        return 0;
+    return index == 0 ? statusAnnounceSecs[0] : statusAnnounceSecs[index] - statusAnnounceSecs[index - 1];
+}
+
+/**
+ * Announce only from a provisioned node: transmitting, region set, not hidden,
+ * and no default public channel, which must never carry our status.
+ */
+inline bool mayAnnounceStatus(const meshtastic_LocalConfig &localConfig, bool hasDefaultChannel)
+{
+    return localConfig.lora.tx_enabled && localConfig.lora.region != meshtastic_Config_LoRaConfig_RegionCode_UNSET &&
+           localConfig.device.role != meshtastic_Config_DeviceConfig_Role_CLIENT_HIDDEN && !hasDefaultChannel;
+}
+
 } // namespace meshFire

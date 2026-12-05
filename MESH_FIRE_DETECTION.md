@@ -96,6 +96,13 @@ present, Meshtastic raises these intervals to a minimum of 1,800 seconds at boot
 Both USB nodes currently have that 30-minute minimum; private-channel provisioning
 is still pending.
 
+After every boot a provisioned node (region set, transmission enabled, no default
+public channel, not CLIENT_HIDDEN) also announces itself 2, 5, and 15 minutes in:
+NodeInfo plus device telemetry if `device_telemetry_enabled` is on. A node
+flashed and registered within those 15 minutes therefore shows as online without
+waiting for the regular schedule. Device telemetry matters because a Notecard
+gateway forwards only telemetry packets.
+
 The API address is `https://api.meshfiredetection.org`. Sensor nodes currently
 send mesh packets through a gateway; they do not call the HTTP API. The MQTT root
 becomes `msh/US/2/e/<channel>/<gateway>` for encrypted protobuf uplink. The backend

@@ -1,4 +1,7 @@
 #include "configuration.h"
+#ifdef MESH_FIRE_DETECTION
+#include "mesh/MeshFireStatusAnnouncer.h"
+#endif
 #if !MESHTASTIC_EXCLUDE_INPUTBROKER
 #include "buzz/BuzzerFeedbackThread.h"
 #include "modules/SystemCommandsModule.h"
@@ -186,7 +189,12 @@ void setupModules()
     new HostMetricsModule();
 #endif
 #if HAS_TELEMETRY
+#ifdef MESH_FIRE_DETECTION
+    deviceTelemetryModule = new DeviceTelemetryModule();
+    new MeshFireStatusAnnouncer();
+#else
     new DeviceTelemetryModule();
+#endif
 #endif
 #if HAS_TELEMETRY && HAS_SENSOR && !MESHTASTIC_EXCLUDE_ENVIRONMENTAL_SENSOR
     if (moduleConfig.has_telemetry &&
