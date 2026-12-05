@@ -13,6 +13,8 @@ constexpr uint8_t capabilitiesVersion = 1;
 constexpr uint8_t hasNotecard = 1 << 0;
 constexpr uint8_t hasEnvironmentSensor = 1 << 1;
 constexpr uint8_t hasParticulateSensor = 1 << 2;
+/** Wi-Fi and the MQTT uplink are both enabled: the node forwards the mesh to the server itself. */
+constexpr uint8_t isWifiGateway = 1 << 3;
 } // namespace meshFire
 
 /**

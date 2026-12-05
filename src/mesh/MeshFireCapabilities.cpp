@@ -1,6 +1,7 @@
 #include "MeshFireCapabilities.h"
 
 #ifdef MESH_FIRE_DETECTION
+#include "NodeDB.h"
 #include "main.h"
 #include "notecard/NotecardGateway.h"
 
@@ -25,6 +26,10 @@ meshtastic_MeshPacket *MeshFireCapabilitiesModule::allocReply()
         flags |= meshFire::hasEnvironmentSensor;
     if (nodeTelemetrySensorsMap[meshtastic_TelemetrySensorType_PMSA003I].first)
         flags |= meshFire::hasParticulateSensor;
+#endif
+#if HAS_WIFI
+    if (config.network.wifi_enabled && moduleConfig.mqtt.enabled)
+        flags |= meshFire::isWifiGateway;
 #endif
     auto *reply = allocDataPacket();
     reply->decoded.payload.bytes[0] = meshFire::capabilitiesVersion;

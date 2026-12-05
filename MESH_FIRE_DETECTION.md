@@ -189,8 +189,8 @@ internet connection. Neither path is enabled automatically by this change.
 
 The node tells its own USB or Bluetooth client what it found, so the website's
 setup can pick the node's kind: a request on private port 288 gets two bytes,
-version 1 and flags for a Notecard on I2C, a BME680 and a PMSA003I
-(`src/mesh/MeshFireCapabilities.h`). Requests from other nodes get no answer.
+version 1 and flags for a Notecard on I2C, a BME680, a PMSA003I, and Wi-Fi
+with MQTT enabled (`src/mesh/MeshFireCapabilities.h`). Requests from other nodes get no answer.
 
 RAK13102 is a carrier for a Blues Notecard. The Notecard connects to Notehub,
 which then routes events to an MQTT broker or HTTPS service. It does not expose
