@@ -13,10 +13,12 @@ Install PlatformIO Core, initialize submodules, and run from this directory:
 ```sh
 git submodule update --init --recursive
 pio run -e mesh-fire-sensor
+pio run -e mesh-fire-rak3112
+pio run -e mesh-fire-rak3312
 pio test -d test/test_mesh_fire_defaults -e mesh-fire-defaults-test
 ```
 
-The first build downloads the upstream nRF52840 toolchain, framework, and sensor
+The first build downloads the selected board's toolchain, framework, and sensor
 libraries. The host tests check the initial radio, telemetry, and broker defaults
 without opening a serial port. The sensor environment inherits `rak4631`, including
 its pin assignments and existing BME680 and PMSA003I drivers; no new sensor library
@@ -56,11 +58,60 @@ the previous commit in `MFD_BUILDS`.
 
 ## Initial configuration
 
+### RAK3112 Wi-Fi hardware
+
+The `mesh-fire-rak3112` environment builds the same project defaults for the
+ESP32-S3 / SX1262 RAK3112. It inherits the upstream `rak3112` board configuration
+and uses the ESP32-S3 feature flags, including native Wi-Fi and MQTT. The
+`_VARIANT_RAK3112_` define selects the bare stamp module pin map. A module mounted
+through the WisBlock Core connector on RAK19007 requires `mesh-fire-rak3312`
+instead, even when the radio module is marked RAK3112. Never flash a RAK4631 UF2
+onto either ESP32-S3 board. Meshtastic's
+existing hardware enum identifies both RAK3112 and RAK3312 as `RAK3312` (106).
+Artifacts are under `.pio/build/mesh-fire-rak3112/`.
+
+The manufacturer's [RAK3112 documentation](https://docs.rakwireless.com/product-categories/wisduo/rak3112-module/)
+lists its ESP32-S3, SX1262, Wi-Fi, and BLE capabilities.
+
+Set `network.wifi_ssid`, `network.wifi_psk`, and `network.wifi_enabled` through
+local USB administration. Keep credentials out of source, build flags, and logs.
+Wi-Fi association alone does not enable MQTT: the private channel, gateway
+credentials, and backend registration still require separate provisioning.
+The nRF52-only Notecard transport is not included in this image. Existing device
+configuration is preserved during upgrades, so project defaults do not replace
+saved settings automatically.
+
+### RAK19007 with RAK3312 WisBlock Core and RAK12039
+
+Use `mesh-fire-rak3312` for the RAK19007 assembly. It inherits the upstream
+`rak3312` variant, including GPIO14 for the switched 3V3_S supply and GPIO4 for
+the radio RF switch. The bare `rak3112` variant does not enable those outputs.
+The project profile also sets PMSA003I SET to GPIO39 (WisBlock IO6), and waits
+3.5 seconds after sensor power is enabled before scanning I2C. SET stays high
+throughout operation: this Wi-Fi profile samples continuously, including when
+LoRa transmission is disabled. It deliberately does not define
+`PMSA003I_ENABLE_PIN`, which opts into the upstream radio-scheduled standby
+behavior and can leave the sensor asleep while local-only reporting is needed.
+The normal startup telemetry delay exceeds the sensor's 30-second warm-up.
+Continuous operation increases power consumption; measure it before a battery
+deployment.
+
+The [RAK3312 pin table](https://docs.rakwireless.com/product-categories/wisblock/rak3312/datasheet/)
+maps IO2 to GPIO14 and IO6 to GPIO39. The
+[RAK19007 datasheet](https://docs.rakwireless.com/product-categories/wisblock/rak19007/datasheet/)
+identifies IO2 as 3V3_S enable; the
+[RAK12039 schematic](https://images.docs.rakwireless.com/wisblock/rak12039/datasheet/schematic.png)
+shows its boost converter powered from 3V3_S and SET connected to IO6 through R14.
+Its primary I2C address is 0x12 on GPIO9/GPIO40. The second I2C bus and the stamp
+module's SD-card feature are not required for this assembly.
+
+### Shared defaults
+
 RAK4631 nodes share the same firmware image. Their deployment role and enabled
 modules are configured per device, rather than compiled into separate images.
 The initial role is SENSOR. Gateway credentials are assigned only to gateways;
-the Notecard transport is still pending. Other processor or board types require
-their own build from the same source tree.
+the Notecard transport is opt-in on RAK4631. Other processor or board types require
+their own build from the same source tree, including `mesh-fire-rak3112` above.
 
 | Setting                                                   | Default                                     |
 | --------------------------------------------------------- | ------------------------------------------- |
@@ -112,6 +163,8 @@ The broker port follows the existing backend deployment: 1884 with MQTT TLS
 disabled. Channel payload encryption is separate from transport TLS. Gateway
 transport and TLS must be tested on the selected gateway hardware before field
 deployment; a future TLS endpoint needs matching firmware and broker settings.
+MQTT connection logs include the broker address and username, never the password.
+Provisioned passwords must fit the firmware's 31-character MQTT password limit.
 
 ## Node names during flashing and provisioning
 
@@ -145,8 +198,55 @@ tests covering defaults, custom-name preservation, and identity preservation.
 | Module                            | Firmware support                                        | Hardware verification                                        |
 | --------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
 | RAK1906 / Bosch BME680            | Existing I2C driver; environmental telemetry enabled    | Read real measurements from the connected RAK4631            |
-| RAK12039 / Plantower PMSA003I     | Existing I2C driver; particle telemetry enabled         | Module not connected; pending bench test                     |
+| RAK12039 / Plantower PMSA003I     | Existing I2C driver; particle telemetry enabled         | Measurements verified over USB on RAK3312 / RAK19007         |
 | RAK13102 / Blues Notecard carrier | Project transport and durable handoff queue implemented | No physical Notecard/cellular test performed for this change |
+
+On November 6, 2026, the connected RAK3112 reported an ESP32-S3 revision 0.2,
+16 MiB flash, and 8 MiB PSRAM. A private, git-ignored full-flash backup was saved
+under `.pio/device-backups/` before the standard PlatformIO upload. Its previous
+partition layout differed from Meshtastic's; this was an installation with a new
+partition table, not a verified configuration migration. No full-chip erase was
+performed.
+
+The local `mesh-fire-rak3112` build (`2.7.26.a8fad14`) compiled using 107,484 bytes
+of static RAM and 2,143,357 bytes of application flash. All seven shared-default
+host tests passed. After flashing, node `!75702a34` identified itself as
+`MFD Sensor 2a34`, role SENSOR, with native Wi-Fi support. USB administration
+confirmed Wi-Fi association and DHCP assignment; the Meshtastic TCP API was
+reachable over Wi-Fi. Network credentials remain per-device configuration and
+are not included here. Radio transmission and MQTT remain disabled; sensor
+measurements were not verified by that initial flash. The user subsequently
+confirmed a RAK12039 on a RAK19007 base: this assembly requires the WisBlock
+profile above, rather than the bare stamp profile.
+
+The corrective `mesh-fire-rak3312` build compiled using 107,392 bytes of static
+RAM and 2,112,961 bytes of application flash; the seven shared-default tests
+passed again. The partition layout matched the installed image. Standard USB
+upload preserved node ID, public key, Wi-Fi enablement, and disabled radio
+transmission. Boot logs then detected and initialized PMSA003I at I2C address
+0x12. A local USB telemetry request returned environmental PM1.0 = 9, PM2.5 = 17,
+and PM10 = 21 micrograms per cubic meter, plus particle counts. Only that I2C
+sensor was detected; BME680 measurements and backend delivery remain unverified.
+With the final continuous-sensing profile, a USB client reconnected after startup
+received an unsolicited particle telemetry packet without a measurement request:
+PM1.0 = 9, PM2.5 = 20, and PM10 = 20 micrograms per cubic meter, plus particle
+counts. The initial client opened during boot did not receive periodic packets;
+the successful check used a new connection to the fully started node.
+
+Later on November 6, node `!75702a34` was registered as `n-0005` and provisioned
+as its own Wi-Fi MQTT gateway with a unique broker login, a topic ACL scoped to
+its mesh ID, and the backend's existing 32-byte private channel key. Only the
+private `MFD` channel has uplink enabled; downlink and LoRa transmission remain
+disabled. Public-key identity and Wi-Fi settings were preserved. The firmware's
+upstream MQTT password logging was removed before enabling the connection.
+
+Production stored live device metrics via MQTT at 21:47:33 UTC and particle
+readings at 21:52:58 UTC: PM1.0 = 9, PM2.5 = 15, and PM10 = 23 micrograms per
+cubic meter. These rows have source `mqtt` and are live-eligible, independently
+of browser history uploads. The saved particle interval is 1,800 seconds and
+transmit history survives reboots. Other registered nodes had no live MQTT
+readings at this check; collection from those senders still requires matching
+private-channel/radio provisioning and a physical forwarding test.
 
 On October 2, 2026, the USB node identified itself as `!7d258b79`, RAK4631,
 Meshtastic `2.7.15.567b8ea`. After enabling only environmental measurement on that

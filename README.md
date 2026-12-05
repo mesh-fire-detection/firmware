@@ -7,36 +7,61 @@ and backend. Our current base is Meshtastic `v2.7.26.54e0d8d`.
 
 ## Our configuration
 
-| Setting       | Mesh Fire Detection default                                                 |
-| ------------- | --------------------------------------------------------------------------- |
-| Build profile | `mesh-fire-sensor`, based on RAK4631                                        |
-| Deployment    | Washington, USA; LoRa region `US`                                           |
-| Telemetry     | Device, environment, and particle measurements enabled; 15-minute intervals |
-| MQTT server   | `mqtt.meshfiredetection.org:1884`                                           |
-| MQTT root     | `msh/US`; encrypted protobuf packets                                        |
-| Provisioning  | Radio transmission and MQTT connection disabled until configured            |
-| Node name     | `MFD Sensor <ID suffix>`; Bluetooth `MFDS_<MAC suffix>`                     |
+| Setting        | Mesh Fire Detection default                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Build profiles | `mesh-fire-sensor` (RAK4631), `mesh-fire-rak3312` (WisBlock), `mesh-fire-rak3112` (bare stamp) |
+| Deployment     | Washington, USA; LoRa region `US`                                                              |
+| Telemetry      | Device, environment, and particle measurements enabled; 15-minute intervals                    |
+| MQTT server    | `mqtt.meshfiredetection.org:1884`                                                              |
+| MQTT root      | `msh/US`; encrypted protobuf packets                                                           |
+| Provisioning   | Radio transmission and MQTT connection disabled until configured                               |
+| Node name      | `MFD Sensor <ID suffix>`; Bluetooth `MFDS_<MAC suffix>`                                        |
 
 Sensor nodes send readings over LoRa to a gateway. A gateway forwards packets to
 our server; sensor nodes do not need their own internet connection. Private channel
 keys, gateway credentials, and node registration are provisioned separately and
 are not stored in this repository.
 
-We maintain one codebase and one image for RAK4631 nodes. Roles and enabled modules
-are selected through device configuration. The initial role is SENSOR; the
-Notecard transport is included in this shared build and stays disabled until
-the Notecard is explicitly provisioned. See [gateway setup and recovery](NOTECARD_GATEWAY.md).
+We maintain one codebase with a separate image for each processor and board. Roles
+and enabled modules are selected through device configuration. The initial role
+is SENSOR. The RAK4631 image includes the Notecard transport, disabled until
+explicitly provisioned. See [gateway setup and recovery](NOTECARD_GATEWAY.md).
+
+RAK3112 uses the ESP32-S3 build with native Wi-Fi and MQTT support. Wi-Fi credentials
+are provisioned per device over USB, never compiled into the image. The Notecard
+transport remains specific to the RAK4631 build.
+
+For a RAK3112-marked module on a RAK19007 WisBlock base, select
+`mesh-fire-rak3312`. This profile enables the baseboard's switched sensor power
+and the RAK12039 particle sensor's SET pin. The bare stamp profile does not power
+WisBlock peripherals.
 
 | Module                        | Current status                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------ |
 | RAK1906 / Bosch BME680        | Existing driver enabled; measurements verified on the USB node's installed firmware  |
-| RAK12039 / Plantower PMSA003I | Existing driver enabled; real hardware test pending                                  |
+| RAK12039 / Plantower PMSA003I | Particle measurements verified over USB on RAK3312 / RAK19007                        |
 | RAK13102 / Blues Notecard     | Transport and durable handoff queue implemented; real cellular hardware test pending |
 
 Our build `2.7.26.7d798c3` has been flashed and verified over USB on the RAK4631
 sensor node and the Mini comparison node. BME680 readings work on our build;
 delivery through our gateway and broker remains unverified. The naming change
 has passed compilation and seven host tests; it is included in the next image.
+
+The RAK3112 build `2.7.26.a8fad14` was flashed on November 6, 2026, and verified
+over USB and the Wi-Fi TCP API on `!75702a34` (`MFD Sensor 2a34`). Radio transmission
+and MQTT remain disabled pending private-channel and gateway provisioning.
+
+After confirming the RAK19007 baseboard, the same node was updated to the
+`mesh-fire-rak3312` profile. It detected the attached PMSA003I and returned real
+PM1.0, PM2.5, PM10, and particle-count measurements over USB. The initial bare
+stamp profile had omitted the baseboard sensor power enable.
+Automatic particle delivery was verified after reconnecting the USB client to
+the started node. This Wi-Fi profile keeps the particle sensor continuously
+powered so local readings continue with LoRa transmission disabled.
+
+The same node was subsequently provisioned as its own Wi-Fi MQTT gateway
+(`n-0005`). Production verified live device and particle readings on November 6, 2026. Collecting other nodes through this gateway still requires provisioning
+those senders with the matching private channel and radio settings.
 
 Stock Meshtastic names are replaced automatically when our image starts. Custom
 names survive upgrades. A comparison node is named `MFD Test <ID suffix>` with
@@ -47,6 +72,8 @@ short name `MFDT`, producing a Bluetooth name such as `MFDT_2e53`.
 ```sh
 git submodule update --init --recursive
 pio run -e mesh-fire-sensor
+pio run -e mesh-fire-rak3112
+pio run -e mesh-fire-rak3312
 pio test -d test/test_mesh_fire_defaults -e mesh-fire-defaults-test
 ```
 
